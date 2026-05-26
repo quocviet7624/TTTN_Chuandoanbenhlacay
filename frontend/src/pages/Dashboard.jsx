@@ -3,7 +3,7 @@ import { Upload, Search, History, LogOut, Leaf, AlertTriangle, CheckCircle, Refr
 
 const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_MODEL = "llama-3.2-11b-vision-preview";
-const API_KEY = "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";
+const API_KEY = "";
 
 const PROMPT = `Bạn là một chuyên gia nông nghiệp hàng đầu với 20 năm kinh nghiệm chuyên về bệnh học thực vật. 
 Hãy phân tích hình ảnh lá cây này thật kỹ và trả về một chuỗi JSON DUY NHẤT có cấu trúc chính xác như sau, không chứa thêm bất kỳ đoạn text giải thích hay ký tự markdown nào bên ngoài:
