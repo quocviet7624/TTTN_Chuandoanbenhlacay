@@ -2,9 +2,6 @@
 const jwt = require('jsonwebtoken');
 const { query } = require('../config/database');
 
-/**
- * Xác thực JWT Token từ header Authorization
- */
 const authenticate = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
@@ -12,10 +9,9 @@ const authenticate = async (req, res, next) => {
       return res.status(401).json({ success: false, message: 'Không có token xác thực. Vui lòng đăng nhập lại.' });
     }
 
-    const token = authHeader.split(' ')[1];
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const token   = authHeader.split(' ')[1];
+    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'smart_agri_secret_key_dev');
 
-    // Kiểm tra user vẫn còn tồn tại và chưa bị khóa
     const result = await query(
       'SELECT id, name, email, role, status FROM users WHERE id = $1',
       [decoded.userId]
@@ -27,7 +23,7 @@ const authenticate = async (req, res, next) => {
 
     const user = result.rows[0];
     if (user.status === 'blocked') {
-      return res.status(403).json({ success: false, message: 'Tài khoản đã bị khóa. Liên hệ quản trị viên.' });
+      return res.status(403).json({ success: false, message: 'Tài khoản đã bị khóa.' });
     }
 
     req.user = user;
@@ -40,11 +36,8 @@ const authenticate = async (req, res, next) => {
   }
 };
 
-/**
- * Middleware kiểm tra quyền Admin
- */
 const requireAdmin = (req, res, next) => {
-  if (req.user.role !== 'admin') {
+  if (req.user?.role !== 'admin') {
     return res.status(403).json({ success: false, message: 'Bạn không có quyền truy cập chức năng này.' });
   }
   next();

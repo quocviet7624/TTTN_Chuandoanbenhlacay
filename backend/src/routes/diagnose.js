@@ -1,21 +1,34 @@
 // src/routes/diagnose.js
-const express = require('express');
-const router = express.Router();
+const express  = require('express');
+const multer   = require('multer');
+const path     = require('path');
+const router   = express.Router();
 const { authenticate } = require('../middleware/auth');
-const { upload, uploadImage, saveDiagnosis, getHistory, getDiagnosisById } = require('../controllers/diagnoseController');
+const { analyzeImage, getHistory, getById } = require('../controllers/diagnoseController');
+
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, path.join(__dirname, '../../', process.env.UPLOAD_PATH || 'uploads'));
+  },
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname);
+    cb(null, `${Date.now()}-${req.user?.id || 'anon'}${ext}`);
+  },
+});
+
+const upload = multer({
+  storage,
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype.startsWith('image/')) cb(null, true);
+    else cb(new Error('Chỉ chấp nhận file ảnh (JPG, PNG, WebP)'));
+  },
+});
 
 router.use(authenticate);
 
-// Upload ảnh lên server (trả về URL)
-router.post('/upload', upload.single('image'), uploadImage);
-
-// Lưu kết quả AI vào CSDL
-router.post('/save', saveDiagnosis);
-
-// Lịch sử chẩn đoán của user hiện tại
-router.get('/history', getHistory);
-
-// Chi tiết một ca chẩn đoán
-router.get('/:id', getDiagnosisById);
+router.post('/',         upload.single('image'), analyzeImage);
+router.get('/history',   getHistory);
+router.get('/:id',       getById);
 
 module.exports = router;
