@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Leaf, Mail, Lock } from 'lucide-react';
+import { Leaf, Mail, Lock, Sparkles } from 'lucide-react';
 
 const API_URL = 'http://localhost:5000/api';
 
@@ -24,30 +24,20 @@ export default function Login() {
     e.preventDefault();
     setLoading(true);
     setError('');
-
     try {
       const response = await fetch(`${API_URL}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
       });
-
       const data = await response.json();
-
-      if (!response.ok) {
-        setError(data.message || 'Đăng nhập thất bại');
-        return;
-      }
-
-      // Lưu token và thông tin user
+      if (!response.ok) { setError(data.message || 'Đăng nhập thất bại'); return; }
       localStorage.setItem('jwt_token', data.token);
       localStorage.setItem('user_role', data.user.role);
       localStorage.setItem('user_info', JSON.stringify(data.user));
-
       if (data.user.role === 'admin') navigate('/admin');
       else navigate('/dashboard');
-
-    } catch (err) {
+    } catch {
       setError('Không kết nối được server. Kiểm tra backend đang chạy chưa.');
     } finally {
       setLoading(false);
@@ -55,48 +45,88 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0a1a0f] text-white flex flex-col justify-center items-center p-6 font-sans">
-      <div className="w-full max-w-sm bg-[#0f2314] border border-green-900/40 p-8 rounded-3xl space-y-6 shadow-xl">
-        <div className="flex flex-col items-center gap-2">
-          <div className="bg-green-500 p-2 rounded-xl text-[#0a1a0f]"><Leaf size={24} /></div>
-          <h2 className="text-2xl font-black text-green-400 tracking-tight uppercase">Smart Agri AI</h2>
-          <p className="text-xs text-green-200/40 text-center">Hệ thống nhận diện bệnh lá cây qua ảnh</p>
+    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px', fontFamily: 'Inter, sans-serif', background: 'linear-gradient(135deg, #0d1b2a 0%, #0f2318 40%, #1a0f2e 100%)' }}>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap');
+        * { box-sizing: border-box; }
+        .input-field {
+          width: 100%; background: rgba(255,255,255,0.04); border: 1px solid rgba(129,140,248,0.2);
+          border-radius: 14px; padding: 14px 14px 14px 44px; font-size: 14px; color: white;
+          outline: none; transition: border-color 0.2s; font-family: Inter, sans-serif;
+        }
+        .input-field::placeholder { color: rgba(196,229,213,0.25); }
+        .input-field:focus { border-color: rgba(99,102,241,0.6); background: rgba(99,102,241,0.05); }
+        .btn-submit {
+          width: 100%; padding: 15px; border: none; border-radius: 14px; cursor: pointer;
+          font-size: 14px; font-weight: 900; color: #0d1b2a;
+          background: linear-gradient(135deg, #34d399, #6366f1);
+          box-shadow: 0 8px 30px rgba(99,102,241,0.3);
+          transition: opacity 0.2s, transform 0.1s; font-family: Inter, sans-serif;
+        }
+        .btn-submit:hover:not(:disabled) { opacity: 0.92; transform: translateY(-1px); }
+        .btn-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+      `}</style>
+
+      {/* Ambient blobs */}
+      <div style={{ position: 'fixed', inset: 0, pointerEvents: 'none', overflow: 'hidden' }}>
+        <div style={{ position: 'absolute', top: '-20%', left: '-10%', width: '500px', height: '500px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(52,211,153,0.07) 0%, transparent 70%)' }}/>
+        <div style={{ position: 'absolute', bottom: '-10%', right: '-10%', width: '500px', height: '500px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(99,102,241,0.09) 0%, transparent 70%)' }}/>
+      </div>
+
+      <div style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: '400px' }}>
+        {/* Card */}
+        <div style={{ background: 'rgba(255,255,255,0.04)', backdropFilter: 'blur(24px)', border: '1px solid rgba(129,140,248,0.12)', borderRadius: '28px', padding: '40px 36px', boxShadow: '0 40px 80px rgba(0,0,0,0.4)' }}>
+
+          {/* Logo */}
+          <div style={{ textAlign: 'center', marginBottom: '32px' }}>
+            <div style={{ display: 'inline-flex', padding: '12px', background: 'linear-gradient(135deg, #34d399, #6366f1)', borderRadius: '16px', marginBottom: '16px' }}>
+              <Leaf size={26} color="#0d1b2a" />
+            </div>
+            <h2 style={{ fontSize: '24px', fontWeight: 900, letterSpacing: '-0.5px', background: 'linear-gradient(90deg, #34d399, #a5b4fc)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text', margin: '0 0 6px' }}>
+              Smart Agri AI
+            </h2>
+            <p style={{ fontSize: '12px', color: 'rgba(196,229,213,0.35)', margin: 0 }}>Hệ thống nhận diện bệnh lá cây qua ảnh</p>
+          </div>
+
+          {/* Error */}
+          {error && (
+            <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.25)', color: '#fca5a5', fontSize: '12px', padding: '12px 16px', borderRadius: '12px', marginBottom: '20px', textAlign: 'center', lineHeight: 1.5 }}>
+              {error}
+            </div>
+          )}
+
+          {/* Form */}
+          <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div>
+              <label style={{ fontSize: '11px', color: '#a5b4fc', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', display: 'block', marginBottom: '8px' }}>Địa chỉ Email</label>
+              <div style={{ position: 'relative' }}>
+                <Mail style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: '#6366f1' }} size={16} />
+                <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email@gmail.com" className="input-field" />
+              </div>
+            </div>
+
+            <div>
+              <label style={{ fontSize: '11px', color: '#a5b4fc', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', display: 'block', marginBottom: '8px' }}>Mật khẩu</label>
+              <div style={{ position: 'relative' }}>
+                <Lock style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: '#6366f1' }} size={16} />
+                <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className="input-field" />
+              </div>
+            </div>
+
+            <button type="submit" disabled={loading} className="btn-submit" style={{ marginTop: '4px' }}>
+              {loading ? 'Đang đăng nhập...' : 'Đăng Nhập Hệ Thống'}
+            </button>
+          </form>
+
+          <p style={{ fontSize: '12px', textAlign: 'center', color: 'rgba(196,229,213,0.3)', marginTop: '24px', marginBottom: 0 }}>
+            Chưa có tài khoản?{' '}
+            <span onClick={() => navigate('/register')} style={{ color: '#a5b4fc', cursor: 'pointer', fontWeight: 700 }}>Đăng ký ngay</span>
+          </p>
         </div>
 
-        {error && (
-          <div className="bg-red-500/10 border border-red-500/30 text-red-400 text-xs p-3 rounded-xl text-center leading-relaxed">
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleLogin} className="space-y-4">
-          <div>
-            <label className="text-[11px] text-green-400 font-bold uppercase tracking-wider block mb-1">Địa chỉ Email</label>
-            <div className="relative">
-              <Mail className="absolute left-4 top-3.5 text-green-700" size={16} />
-              <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@gmail.com hoặc user@gmail.com"
-                className="w-full bg-[#0a1a0f] border border-green-900/40 rounded-xl pl-11 pr-4 py-3 text-sm focus:outline-none focus:border-green-500" />
-            </div>
-          </div>
-          <div>
-            <label className="text-[11px] text-green-400 font-bold uppercase tracking-wider block mb-1">Mật khẩu</label>
-            <div className="relative">
-              <Lock className="absolute left-4 top-3.5 text-green-700" size={16} />
-              <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)}
-                placeholder="123456"
-                className="w-full bg-[#0a1a0f] border border-green-900/40 rounded-xl pl-11 pr-4 py-3 text-sm focus:outline-none focus:border-green-500" />
-            </div>
-          </div>
-          <button type="submit" disabled={loading}
-            className="w-full py-3.5 bg-gradient-to-r from-green-600 to-emerald-500 text-[#0a1a0f] font-black rounded-xl text-sm hover:brightness-110 transition-all shadow-lg shadow-green-500/10 disabled:opacity-60">
-            {loading ? 'Đang đăng nhập...' : 'Đăng Nhập Hệ Thống'}
-          </button>
-        </form>
-
-        <p className="text-xs text-center text-green-200/30">
-          Chưa có tài khoản nông hộ?{' '}
-          <span onClick={() => navigate('/register')} className="text-green-400 cursor-pointer hover:underline font-bold">Đăng ký ngay</span>
+        {/* Tagline below card */}
+        <p style={{ textAlign: 'center', fontSize: '11px', color: 'rgba(196,229,213,0.2)', marginTop: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+          <Sparkles size={11} /> Bảo mật bởi JWT · Mã hóa đầu cuối
         </p>
       </div>
     </div>
