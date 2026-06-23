@@ -6,23 +6,45 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 const getToken = () => localStorage.getItem('jwt_token');
 const getUserInfo = () => { try { return JSON.parse(localStorage.getItem('user_info') || '{}'); } catch { return {}; } };
+
+// ==========================================
+// ĐÃ SỬA: CHUẨN HÓA HÀM FETCH KHÔNG BỊ ĐÈ TOKEN
+// ==========================================
 const apiFetch = async (endpoint, options = {}) => {
   const token = getToken();
+  
+  // Khởi tạo headers mặc định luôn nhận JSON sạch
+  const headers = {
+    'Content-Type': 'application/json',
+    ...options.headers
+  };
+  
+  // Đính kèm Token riêng biệt để tránh bị đè bởi các options truyền vào
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
   const res = await fetch(`${API_URL}${endpoint}`, {
-    headers: { ...(token && { Authorization: `Bearer ${token}` }), ...options.headers },
     ...options,
+    headers: headers,
   });
+
   const data = await res.json();
-  if (res.status === 401) { localStorage.clear(); window.location.href = '/login'; throw new Error(data.message); }
+
+  if (res.status === 401) { 
+    localStorage.clear(); 
+    window.location.href = '/login'; 
+    throw new Error(data.message || 'Phiên làm việc hết hạn.'); 
+  }
   if (!res.ok) throw new Error(data.message || 'Lỗi không xác định');
   return data;
 };
 
 const TABS = [
   { key: 'diagnose', label: 'Chẩn đoán AI', color: '#34d399' },
-  { key: 'history',  label: 'Lịch sử',      color: '#38bdf8' },
-  { key: 'profile',  label: 'Hồ sơ',         color: '#a78bfa' },
-  { key: 'security', label: 'Bảo mật',       color: '#fb923c' },
+  { key: 'history',  label: 'Lịch sử',         color: '#38bdf8' },
+  { key: 'profile',  label: 'Hồ sơ',          color: '#a78bfa' },
+  { key: 'security', label: 'Bảo mật',        color: '#fb923c' },
 ];
 
 export default function Dashboard() {
@@ -60,8 +82,12 @@ export default function Dashboard() {
   };
 
   const loadProfile = async () => {
-    try { const data = await apiFetch('/user/profile'); setProfileData(data.data || {}); }
-    catch (e) { console.error(e); }
+    try { 
+      const data = await apiFetch('/user/profile'); 
+      setProfileData(data.data || {}); 
+    } catch (e) { 
+      console.error(e); 
+    }
   };
 
   const handleFileSelect = (e) => {
@@ -91,20 +117,39 @@ export default function Dashboard() {
 
   const resetUpload = () => { setPhase('upload'); setSelectedFile(null); setPreviewUrl(null); setResult(null); setErrorMsg(''); };
 
+  // ==========================================
+  // ĐÃ SỬA: ĐỒNG BỘ LOCALSTORAGE SAU KHI LƯU
+  // ==========================================
   const handleSaveProfile = async () => {
     try {
-      await apiFetch('/user/profile', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: profileData.name, phone: profileData.phone, farm_name: profileData.farm_name, farm_location: profileData.farm_location }) });
+      setErrorMsg('');
+      const res = await apiFetch('/user/profile', { 
+        method: 'PUT', 
+        body: JSON.stringify({ 
+          name: profileData.name, 
+          phone: profileData.phone, 
+          farm_name: profileData.farm_name, 
+          farm_location: profileData.farm_location 
+        }) 
+      });
+
       setProfileMsg('✅ Cập nhật hồ sơ thành công!');
-      localStorage.setItem('user_info', JSON.stringify({ ...userInfo, name: profileData.name }));
+      
+      // Ghi đè cục data mới trả về vào LocalStorage để đồng bộ Navbar
+      localStorage.setItem('user_info', JSON.stringify(res.data));
+      setProfileData(res.data);
+
       setTimeout(() => setProfileMsg(''), 3000);
-    } catch (e) { setProfileMsg('❌ ' + e.message); }
+    } catch (e) { 
+      setProfileMsg('❌ ' + e.message); 
+    }
   };
 
   const handleChangePassword = async () => {
     if (pwData.newPassword !== pwData.confirmPassword) { setPwMsg({ text: '❌ Mật khẩu mới không khớp.', ok: false }); return; }
     if (pwData.newPassword.length < 6) { setPwMsg({ text: '❌ Mật khẩu mới phải có ít nhất 6 ký tự.', ok: false }); return; }
     try {
-      await apiFetch('/user/change-password', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ currentPassword: pwData.currentPassword, newPassword: pwData.newPassword }) });
+      await apiFetch('/user/change-password', { method: 'PUT', body: JSON.stringify({ currentPassword: pwData.currentPassword, newPassword: pwData.newPassword }) });
       setPwMsg({ text: '✅ Đổi mật khẩu thành công!', ok: true });
       setPwData({ currentPassword: '', newPassword: '', confirmPassword: '' });
       setTimeout(() => setPwMsg({ text: '', ok: true }), 3000);
@@ -116,8 +161,6 @@ export default function Dashboard() {
     if (s === 'Trung bình')   return { color: '#fbbf24', bg: 'rgba(251,191,36,0.12)', border: 'rgba(251,191,36,0.25)' };
     return { color: '#34d399', bg: 'rgba(52,211,153,0.12)', border: 'rgba(52,211,153,0.25)' };
   };
-
-  const activeTab = TABS.find(t => t.key === subTab);
 
   return (
     <div style={{ minHeight: '100vh', background: 'linear-gradient(135deg, #0d1b2a 0%, #0f2318 40%, #1a0f2e 100%)', color: 'white', fontFamily: 'Inter, sans-serif', display: 'flex', flexDirection: 'column' }}>
@@ -159,7 +202,8 @@ export default function Dashboard() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <span style={{ fontSize: '12px', color: 'rgba(196,229,213,0.35)' }}>{userInfo.name || userInfo.email}</span>
+          {/* Sửa lại hiển thị lấy trực tiếp từ state profileData mới nhất */}
+          <span style={{ fontSize: '12px', color: 'rgba(196,229,213,0.35)' }}>{profileData.name || userInfo.name || userInfo.email}</span>
           <button onClick={() => { localStorage.clear(); window.location.href = '/login'; }}
             style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', color: '#f87171', borderRadius: '8px', padding: '6px 10px', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
             <LogOut size={15} />
@@ -197,7 +241,6 @@ export default function Dashboard() {
             <input ref={fileInputRef}   type="file" accept="image/*"          style={{ display: 'none' }} onChange={handleFileSelect} />
             <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={handleFileSelect} />
 
-            {/* UPLOAD EMPTY */}
             {phase === 'upload' && !previewUrl && (
               <div style={{ background: 'rgba(255,255,255,0.02)', border: '2px dashed rgba(129,140,248,0.2)', borderRadius: '24px', padding: '60px 24px', textAlign: 'center' }}>
                 <div style={{ width: '64px', height: '64px', background: 'linear-gradient(135deg, rgba(52,211,153,0.12), rgba(99,102,241,0.12))', border: '1px solid rgba(129,140,248,0.2)', borderRadius: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px' }}>
@@ -216,7 +259,6 @@ export default function Dashboard() {
               </div>
             )}
 
-            {/* UPLOAD PREVIEW */}
             {phase === 'upload' && previewUrl && (
               <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(129,140,248,0.12)', borderRadius: '24px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
                 <div style={{ position: 'relative' }}>
@@ -236,7 +278,6 @@ export default function Dashboard() {
               </div>
             )}
 
-            {/* LOADING */}
             {phase === 'loading' && (
               <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(129,140,248,0.12)', borderRadius: '24px', padding: '60px 24px', textAlign: 'center' }}>
                 <div style={{ position: 'relative', width: '56px', height: '56px', margin: '0 auto 20px' }}>
@@ -249,13 +290,11 @@ export default function Dashboard() {
               </div>
             )}
 
-            {/* RESULT */}
             {phase === 'result' && result && (() => {
               const sev = severityInfo(result.severity_label);
               return (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                   <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(129,140,248,0.12)', borderRadius: '24px', padding: '28px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                    {/* Header */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', paddingBottom: '20px', borderBottom: '1px solid rgba(129,140,248,0.08)' }}>
                       <div>
                         <span style={{ fontSize: '11px', fontWeight: 700, background: 'rgba(52,211,153,0.1)', border: '1px solid rgba(52,211,153,0.2)', color: '#34d399', padding: '4px 12px', borderRadius: '100px', display: 'inline-block', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
@@ -270,7 +309,6 @@ export default function Dashboard() {
                       </div>
                     </div>
 
-                    {/* Severity */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(255,255,255,0.03)', padding: '12px 16px', borderRadius: '12px' }}>
                       <span style={{ fontSize: '13px', color: 'rgba(196,229,213,0.55)' }}>Mức độ nghiêm trọng</span>
                       <span style={{ fontWeight: 700, fontSize: '12px', padding: '5px 14px', borderRadius: '100px', background: sev.bg, border: `1px solid ${sev.border}`, color: sev.color }}>
@@ -278,7 +316,6 @@ export default function Dashboard() {
                       </span>
                     </div>
 
-                    {/* Symptoms */}
                     {result.symptoms?.length > 0 && (
                       <div>
                         <h4 style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#a5b4fc', marginBottom: '10px' }}>🏷 Triệu chứng</h4>
@@ -292,7 +329,6 @@ export default function Dashboard() {
                       </div>
                     )}
 
-                    {/* Treatment */}
                     {result.treatment?.length > 0 && (
                       <div>
                         <h4 style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#34d399', marginBottom: '12px' }}>💊 Hướng dẫn điều trị</h4>
@@ -313,14 +349,13 @@ export default function Dashboard() {
                       </div>
                     )}
 
-                    {/* Actions */}
                     <div style={{ display: 'flex', gap: '10px', paddingTop: '8px', borderTop: '1px solid rgba(129,140,248,0.06)' }}>
                       {[
                         { icon: Download, label: 'Xuất PDF', onClick: () => alert('Tính năng đang phát triển.'), color: '#a5b4fc' },
                         { icon: Share2, label: 'Chia sẻ', onClick: () => { navigator.clipboard.writeText(window.location.href); alert('Đã sao chép!'); }, color: '#34d399' },
                       ].map(({ icon: Icon, label, onClick, color }) => (
                         <button key={label} onClick={onClick} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', background: `${color}0a`, border: `1px solid ${color}20`, color, padding: '10px', borderRadius: '10px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'Inter, sans-serif', transition: 'background 0.2s' }}>
-                          <Icon size={14} /> {label}
+                          <button style={{ background: 'none', border: 'none', color: 'inherit', display: 'flex', alignItems: 'center', gap: '6px', font: 'inherit', cursor: 'pointer' }}><Icon size={14} /> {label}</button>
                         </button>
                       ))}
                     </div>
